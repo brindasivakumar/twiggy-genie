@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+*.pyw
+venv/
+.venv/
+.pytest_cache/
+.env
+
+# Project specific
+.DS_Store
