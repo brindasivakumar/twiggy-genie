@@ -3,5 +3,6 @@ uvicorn
 pytest
 httpx
 SQLAlchemy
+psycopg[binary]>=3.1,<4
 psycopg2-binary
 email-validator
