@@ -64,7 +64,7 @@ def seed_dishes(db, dishes):
 
 
 def seed_database():
-    """Load restaurants and dishes into SQLite."""
+    """Load restaurant and dish data into the configured database."""
 
     Base.metadata.create_all(bind=engine)
 

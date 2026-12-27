@@ -5,6 +5,7 @@ POST /chat — accepts a user message and Bearer token, returns a
 structured response with assistant text and tool execution traces.
 """
 
+import os
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, Header, HTTPException
@@ -24,9 +25,17 @@ app = FastAPI(
 )
 
 
+# Read allowed origins from CORS_ORIGINS env var (comma-separated).
+# Default to development origins if not set.
+cors_origins_str = os.getenv(
+    "CORS_ORIGINS",
+    "http://127.0.0.1:5173,http://localhost:5173",
+)
+cors_origins = [origin.strip() for origin in cors_origins_str.split(",")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],

@@ -1,6 +1,6 @@
 export const AGENT_CHAT_CONFIGURED = true
 
-const API_BASE_URL = 'http://127.0.0.1:8002'
+const API_BASE_URL = import.meta.env.VITE_AGENT_API_BASE_URL || 'http://127.0.0.1:8002'
 const TOKEN_KEY = 'twiggy_access_token'
 const USER_ID_KEY = 'twiggy_user_id'
 const CONVERSATION_ID_KEY = 'twiggy_conversation_id'

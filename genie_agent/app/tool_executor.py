@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from genie_agent.app.config import MCP_SERVER_URL
 from genie_agent.app.guardrails import (
     EXPLICIT_CONFIRMATION_PHRASES,
     is_explicit_confirmation,
@@ -33,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 # Default MCP server URL matching the existing deployment:
 #   http://127.0.0.1:8001/mcp
-MCP_BASE_URL: str = "http://127.0.0.1:8001/mcp"
+MCP_BASE_URL: str = os.getenv("GENIE_MCP_BASE_URL") or MCP_SERVER_URL
 
 # Timeout for all MCP HTTP requests (seconds).
 MCP_TIMEOUT: float = 15.0

@@ -1,0 +1,87 @@
+services:
+  - type: web
+    name: twiggy-genie-backend
+    runtime: python
+    branch: develop
+    rootDir: backend
+    buildFilter:
+      paths:
+        - backend/**
+        - dataset/**
+        - render.yaml
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    initialDeployHook: python -m app.db.seed
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: TWIGGY_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: twiggy-genie-db
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: https://twiggy-genie-frontend.onrender.com,http://localhost:5173,http://127.0.0.1:5173
+    healthCheckPath: /health
+
+  - type: web
+    name: twiggy-genie-mcp
+    runtime: python
+    branch: develop
+    rootDir: mcp_server
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: MCP_HOST=0.0.0.0 MCP_PORT=$PORT python -m app.server
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: TWIGGY_API_URL
+        value: https://twiggy-genie-backend.onrender.com
+      - key: HTTP_TIMEOUT_SECONDS
+        value: "15"
+
+  - type: web
+    name: twiggy-genie-agent
+    runtime: python
+    branch: develop
+    plan: free
+    buildCommand: pip install -r genie_agent/requirements.txt
+    startCommand: uvicorn genie_agent.app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: CORS_ORIGINS
+        value: https://twiggy-genie-frontend.onrender.com,http://localhost:5173,http://127.0.0.1:5173
+      - key: GENIE_LLM_PROVIDER
+        value: ollama
+      - key: GENIE_LLM_MODEL
+        value: llama3.2
+      - key: GENIE_REQUEST_TIMEOUT
+        value: "60"
+      - key: GENIE_CONVERSATION_HISTORY_LIMIT
+        value: "20"
+      - key: GENIE_MCP_SERVER_URL
+        value: https://twiggy-genie-mcp.onrender.com/mcp
+    healthCheckPath: /health
+
+  - type: web
+    name: twiggy-genie-frontend
+    runtime: static
+    branch: develop
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://twiggy-genie-backend.onrender.com
+      - key: VITE_AGENT_API_BASE_URL
+        value: https://twiggy-genie-agent.onrender.com
+
+databases:
+  - name: twiggy-genie-db
+    databaseName: twiggy_genie
+    user: twiggy_genie
+    plan: free
+    region: oregon
