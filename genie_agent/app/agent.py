@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from genie_agent.app.config import CONVERSATION_HISTORY_LIMIT, validate_config
@@ -197,6 +198,30 @@ def _extract_param(msg: str, *keywords: str) -> Optional[str]:
     return None
 
 
+def _normalize_city_name(city: Optional[str]) -> Optional[str]:
+    """Trim surrounding whitespace and sentence punctuation from a city."""
+    if city is None:
+        return None
+
+    normalized = city.strip().strip(".,!?;:").strip()
+    return normalized or None
+
+
+def _extract_city(msg: str) -> Optional[str]:
+    """Extract a complete city phrase after "in" or "at"."""
+    match = re.search(r"\b(?:in|at)\b\s+(.+)", msg, flags=re.IGNORECASE)
+    if match is None:
+        return None
+
+    city = re.split(
+        r"\s+(?:for|with|near|please|thanks)\b",
+        match.group(1),
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+    return _normalize_city_name(city)
+
+
 def _has_keywords(msg: str, keywords: List[str]) -> bool:
     """Check if message contains any of the given keywords (case-insensitive)."""
     msg_lower = msg.lower()
@@ -244,7 +269,7 @@ def _detect_intent(message: str) -> Tuple[str, Dict[str, Any]]:
         msg, ["restaurant", "food", "eat", "dine", "place"]
     ):
         # Try to extract city after "in" or "at"
-        city = _extract_param(msg, "in", "at")
+        city = _extract_city(message)
         cuisine = _extract_param(msg, "cuisine", "type")
         params["city"] = city
         params["cuisine"] = cuisine
@@ -270,7 +295,7 @@ def _detect_intent(message: str) -> Tuple[str, Dict[str, Any]]:
         return "add_to_cart", params
 
     # ── Explicit confirmation (only relevant in pending flow) ────
-    if msg in {"yes", "y", "confirm", "okay", "ok", "sure", "definitely"}:
+    if msg in {"yes", "y", "confirm", "okay", "ok", "sure", "definitely", "acknowledge"}:
         return "explicit_confirmation", {}
 
     return "unknown", {}
@@ -372,12 +397,15 @@ async def _handle_restaurant_search(
 
     # Extract missing search terms from the current message.
     msg_lower = message.lower().strip()
+    city = _normalize_city_name(city)
 
     if city is None and cuisine is None:
-        for word in msg_lower.split():
-            if word not in {"search", "for", "restaurants", "restaurant", "find", "in", "at", "near", "me"}:
-                city = word.capitalize()
-                break
+        city = _extract_city(message)
+        if city is None:
+            for word in msg_lower.split():
+                if word not in {"search", "for", "restaurants", "restaurant", "find", "in", "at", "near", "me"}:
+                    city = _normalize_city_name(word.capitalize())
+                    break
 
     if not city:
         assistant_text = (
@@ -833,7 +861,7 @@ async def _handle_explicit_confirmation(
         total_amount=total_amount,
         require_explicit=True,
     )
-    confirmation_gate.confirm_high_value = total_amount > 2000
+    confirmation_gate.confirm_high_value = total_amount > 2000 and warning_acknowledged
 
     # If we have a confirmation token, proceed with the confirmation flow.
     if confirmation_gate.confirmation_token and confirmation_gate.can_place:

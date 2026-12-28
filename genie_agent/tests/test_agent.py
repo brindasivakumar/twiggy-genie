@@ -30,6 +30,40 @@ from genie_agent.app.guardrails import (
 )
 
 
+class TestCityNameExtraction:
+    @pytest.mark.parametrize(
+        ("city_text", "expected_city"),
+        [
+            ("Chennai.", "Chennai"),
+            ("Chennai!", "Chennai"),
+            ("Chennai?", "Chennai"),
+            ("Bengaluru.", "Bengaluru"),
+            ("New York", "New York"),
+            ("St. Louis.", "St. Louis"),
+            ("  .Chennai?  ", "Chennai"),
+        ],
+    )
+    async def test_search_passes_normalized_city_to_mcp(self, city_text, expected_city):
+        bearer_token = f"city-normalization-{expected_city}"
+        with patch.object(agent_module.llm_wrapper, "is_fallback", return_value=True), patch.object(
+            agent_module, "execute_tool", new_callable=AsyncMock
+        ) as mock_execute:
+            mock_execute.return_value = {
+                "result": {"restaurants": [], "count": 0}
+            }
+            await process_user_message(
+                user_message=f"Search for Indian restaurants in {city_text}",
+                bearer_token=bearer_token,
+                conversation_id=f"city-normalization-{expected_city}",
+            )
+
+        mock_execute.assert_awaited_once_with(
+            tool_name="search_restaurants",
+            arguments={"city": expected_city, "cuisine": "indian"},
+            bearer_token=bearer_token,
+        )
+
+
 # ---------------------------------------------------------------------------
 # Conversation continuity tests
 # ---------------------------------------------------------------------------
@@ -689,6 +723,9 @@ class TestTwoStageHighValueFlow:
         text = result2["assistant_text"].lower()
         assert "acknowledge" in text or "high-value" in text, (
             "Assistant should prompt user to acknowledge the high-value warning."
+        )
+        assert mock_execute.await_count == 1, (
+            "A single confirmation must not place a high-value order before acknowledgement."
         )
 
     @patch("genie_agent.app.agent.execute_tool")
